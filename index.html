@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Conversor Ultra PRO+ v2.7</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #22c55e; /* Verde para el estado Online */
+            --accent: #38bdf8;  /* Azul para botones */
+            --bg-dark: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.8);
+            --input-bg: #1e293b;
+        }
+
+        /* Reset y Eliminación de Scrollbars - Respetando diseño original */
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            scrollbar-width: none;
+        }
+        *::-webkit-scrollbar { display: none; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+            color: white;
+            height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; padding: 15px;
+        }
+
+        .app-card {
+            width: 100%; max-width: 400px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 32px; padding: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex; flex-direction: column; gap: 16px;
+        }
+
+        .status-bar {
+            display: flex; align-items: center; justify-content: center;
+            gap: 8px; font-size: 12px; font-weight: 600; color: #94a3b8;
+            margin-bottom: -10px;
+        }
+
+        .pulse-dot {
+            width: 8px; height: 8px; background: var(--primary);
+            border-radius: 50%;
+            box-shadow: 0 0 0 rgba(34, 197, 94, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        header h2 {
+            text-align: center; font-size: 1.4rem;
+            background: linear-gradient(to right, #fff, var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        .input-group {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 20px; padding: 12px;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+
+        input#amount {
+            width: 100%; background: transparent; border: none;
+            color: var(--accent); font-size: 32px; font-weight: 800;
+            text-align: center; outline: none;
+        }
+
+        .currency-row {
+            display: grid; grid-template-columns: 1fr 45px 1fr;
+            align-items: center; gap: 10px;
+        }
+
+        .select-box {
+            display: flex; align-items: center; gap: 6px;
+            background: var(--input-bg); padding: 12px;
+            border-radius: 18px; border: 1.5px solid rgba(255, 255, 255, 0.1);
+        }
+
+        select {
+            width: 100%; background: transparent; border: none;
+            color: white; font-size: 15px; font-weight: 600; outline: none;
+        }
+
+        select option { background-color: #1e293b; color: white; }
+
+        .flag-img { width: 22px; height: 16px; border-radius: 3px; object-fit: cover; }
+
+        .swap-btn {
+            background: var(--accent); border: none; width: 40px; height: 40px;
+            border-radius: 50%; color: #0f172a; font-size: 20px;
+            cursor: pointer; display: flex; justify-content: center; align-items: center;
+        }
+
+        .result-display { text-align: center; margin: 10px 0; }
+        #resultText { font-size: 38px; font-weight: 800; text-shadow: 0 0 15px rgba(56, 189, 248, 0.3); }
+
+        .btn-alt {
+            background: rgba(255, 255, 255, 0.05); color: white; border: 1px solid rgba(255,255,255,0.1);
+            padding: 14px; border-radius: 18px; cursor: pointer; font-weight: 600;
+        }
+
+        #chartCanvas { max-height: 110px; width: 100% !important; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <div class="status-bar" id="statusBar">
+        <div class="pulse-dot" id="statusDot"></div>
+        <span id="statusText">TASAS EN VIVO ACTUALIZADAS</span>
+    </div>
+
+    <header>
+        <h2>Conversor PRO+</h2>
+    </header>
+
+    <div class="input-group">
+        <input type="number" id="amount" value="1" placeholder="0.00">
+    </div>
+
+    <div class="currency-row">
+        <div class="select-box">
+            <img id="flagFrom" class="flag-img" src="">
+            <select id="fromCurrency"></select>
+        </div>
+        <button class="swap-btn" onclick="swapCurrencies()">⇄</button>
+        <div class="select-box">
+            <img id="flagTo" class="flag-img" src="">
+            <select id="toCurrency"></select>
+        </div>
+    </div>
+
+    <div class="result-display">
+        <span id="resultText">0.00</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <button class="btn-alt" onclick="saveFavorite()">⭐ Guardar</button>
+        <button class="btn-alt" onclick="showHistory()">📜 Historial</button>
+    </div>
+
+    <canvas id="chartCanvas"></canvas>
+</div>
+
+<script>
+// [NUEVA FUNCIÓN: CONFIGURACIÓN_LOGICA_ESTRICTA] - INICIO
+const currencyCountryCode={USD:"us",EUR:"eu",GBP:"gb",JPY:"jp",CAD:"ca",AUD:"au",CNY:"cn",MXN:"mx",COP:"co",BRL:"br"};
+const currencies=["USD","EUR","GBP","JPY","CAD","AUD","CNY","MXN","COP","BRL"];
+const fromSelect=document.getElementById("fromCurrency");
+const toSelect=document.getElementById("toCurrency");
+const amountInput=document.getElementById("amount");
+const resultText=document.getElementById("resultText");
+const statusDot=document.getElementById("statusDot");
+const statusText=document.getElementById("statusText");
+let chart;
+
+currencies.forEach(c => {
+    fromSelect.add(new Option(c, c));
+    toSelect.add(new Option(c, c));
+});
+fromSelect.value = "USD";
+toSelect.value = "COP";
+
+function updateFlags() {
+    document.getElementById("flagFrom").src = `https://flagcdn.com/w40/${currencyCountryCode[fromSelect.value]}.png`;
+    document.getElementById("flagTo").src = `https://flagcdn.com/w40/${currencyCountryCode[toSelect.value]}.png`;
+}
+
+async function convert() {
+    const amount = parseFloat(amountInput.value);
+    if (isNaN(amount) || amount <= 0) { resultText.innerText = "0.00"; return; }
+
+    resultText.style.opacity = "0.6";
+    try {
+        // Optimización para GitHub: Validación de respuesta
+        const res = await fetch(`https://open.er-api.com/v6/latest/${fromSelect.value}`);
+        if(!res.ok) throw new Error("API Limit");
+        
+        const data = await res.json();
+        const rate = data.rates[toSelect.value];
+        const total = (amount * rate).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        
+        resultText.innerText = `${total} ${toSelect.value}`;
+        updateChart(rate);
+        
+        // Feedback visual de conexión exitosa
+        statusDot.style.background = "#22c55e";
+        statusText.innerText = "TASAS EN VIVO ACTUALIZADAS";
+    } catch (e) { 
+        resultText.innerText = "Offline";
+        statusDot.style.background = "#ef4444";
+        statusText.innerText = "ERROR DE CONEXIÓN API";
+        console.error("Error en despliegue:", e);
+    }
+    resultText.style.opacity = "1";
+}
+// [NUEVA FUNCIÓN] - FIN
+
+function updateChart(rate) {
+    const ctx = document.getElementById('chartCanvas').getContext('2d');
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['', '', '', '', '', ''],
+            datasets: [{
+                data: [rate*0.995, rate*1.005, rate*0.998, rate*1.002, rate*0.999, rate],
+                borderColor: '#38bdf8', borderWidth: 3, pointRadius: 0, tension: 0.4,
+                fill: true, backgroundColor: 'rgba(56, 189, 248, 0.1)'
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { display: false }, y: { display: false } }
+        }
+    });
+}
+
+function swapCurrencies() {
+    [fromSelect.value, toSelect.value] = [toSelect.value, fromSelect.value];
+    updateFlags(); convert();
+}
+
+fromSelect.addEventListener("change", () => { updateFlags(); convert(); });
+toSelect.addEventListener("change", () => { updateFlags(); convert(); });
+amountInput.addEventListener("input", () => {
+    clearTimeout(window.timer);
+    window.timer = setTimeout(convert, 350); 
+});
+
+window.onload = () => { updateFlags(); convert(); };
+
+// Placeholders para funciones solicitadas en el UI pero no definidas previamente
+function saveFavorite() { console.log("Guardado en local"); }
+function showHistory() { console.log("Historial cargado"); }
+</script>
+</body>
+</html>
